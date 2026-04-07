@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -238,9 +238,14 @@ export default function PartnerV2AddStudentPage() {
 
   // Initialize async email validation
   const [authToken, setAuthToken] = useState<string | null>(null);
+  const authCheckRef = useRef(false);
   
   // Check authentication on page load
   useEffect(() => {
+    // Prevent multiple auth checks
+    if (authCheckRef.current) return;
+    authCheckRef.current = true;
+    
     const token = localStorage.getItem('sica_auth_token');
     
     // Check if token exists and is valid (JWT tokens are typically > 100 chars)
