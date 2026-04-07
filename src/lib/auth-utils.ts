@@ -12,33 +12,63 @@ interface User {
 
 export async function verifyAuthToken(request: NextRequest): Promise<User | null> {
   try {
+    console.log('=== verifyAuthToken called');
+    
     const authHeader = request.headers.get('authorization');
+    console.log('Auth header:', authHeader ? 'exists' : 'missing');
+    
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      console.log('Invalid auth header format');
       return null;
     }
 
     const token = authHeader.replace('Bearer ', '');
+    console.log('Token extracted, length:', token.length);
+    
     const supabase = getSupabaseClient(token);
+    console.log('Supabase client with token created');
 
     // Verify the token with Supabase
-    const { data: { user }, error } = await supabase.auth.getUser();
+    console.log('Calling supabase.auth.getUser()');
+    const { data: { user: authUser }, error } = await supabase.auth.getUser();
 
-    if (error || !user) {
+    console.log('getUser result - error:', error?.message, 'user:', !!authUser);
+
+    if (error || !authUser) {
+      console.log('getUser failed');
       return null;
     }
 
-    // Get user profile from users table
+    console.log('User authenticated, getting/constructing profile for id:', authUser.id);
+    
+    // Try to get user profile from users table
     const { data: profile, error: profileError } = await supabase
       .from('users')
       .select('id, email, role, full_name, partner_id, referred_by_partner_id')
-      .eq('id', user.id)
-      .single();
+      .eq('id', authUser.id)
+      .maybeSingle();
 
-    if (profileError || !profile) {
-      return null;
+    console.log('Profile query - error:', profileError?.message, 'profile:', !!profile);
+
+    // If profile exists in users table, use it
+    if (profile && !profileError) {
+      console.log('Returning database profile with role:', profile.role);
+      return profile;
     }
 
-    return profile;
+    // Otherwise, construct user from auth metadata (like /api/auth/me does)
+    console.log('Constructing user from auth metadata');
+    const user: User = {
+      id: authUser.id,
+      email: authUser.email!,
+      role: authUser.user_metadata?.role || 'student',
+      full_name: authUser.user_metadata?.full_name || 'User',
+      partner_id: authUser.user_metadata?.partner_id,
+      referred_by_partner_id: authUser.user_metadata?.referred_by_partner_id,
+    };
+
+    console.log('Returning constructed user with role:', user.role);
+    return user;
   } catch (error) {
     console.error('Error verifying auth token:', error);
     return null;

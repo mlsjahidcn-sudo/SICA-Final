@@ -4,11 +4,23 @@ import { verifyAdmin } from '@/lib/auth-utils';
 
 export async function GET(request: NextRequest) {
   try {
+    console.log('=== Leads API GET called');
+    
+    const authHeader = request.headers.get('authorization');
+    console.log('Auth header exists:', !!authHeader);
+    
     const supabase = getSupabaseClient();
+    console.log('Supabase client created');
+    
     const adminCheck = await verifyAdmin(request);
+    console.log('Admin check result:', adminCheck instanceof NextResponse ? 'Failed' : 'Success');
+    
     if (adminCheck instanceof NextResponse) {
+      console.log('Returning admin check error:', adminCheck.status);
       return adminCheck;
     }
+    
+    console.log('Admin verified, fetching leads...');
     
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type');
@@ -42,18 +54,21 @@ export async function GET(request: NextRequest) {
       query = query.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%,email.ilike.%${search}%,organization_name.ilike.%${search}%`);
     }
     
+    console.log('Executing query...');
     const { data, error } = await query;
+    console.log('Query complete - error:', error ? error?.message, 'data count:', data?.length);
     
     if (error) {
       console.error('Error fetching leads:', error);
-      return NextResponse.json({ error: 'Failed to fetch leads' }, { status: 500 });
+      return NextResponse.json({ error: 'Failed to fetch leads', details: error.message }, { status: 500 });
     }
     
-    return NextResponse.json(data);
+    console.log('Returning', data?.length || 0, 'leads');
+    return NextResponse.json(data || []);
   } catch (error) {
     console.error('Leads GET error:', error);
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: 'Internal server error', details: String(error) },
       { status: 500 }
     );
   }
