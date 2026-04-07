@@ -29,14 +29,13 @@ import { toast } from 'sonner';
 export default function PartnerV2AddStudentPage() {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [activeTab, setActiveTab] = useState('account');
+  const [activeTab, setActiveTab] = useState('personal');
   
   const [formData, setFormData] = useState({
-    // Account
+    // Basic Info
     email: '',
     full_name: '',
     phone: '',
-    password: '',
     // Personal
     nationality: '',
     date_of_birth: '',
@@ -131,18 +130,14 @@ export default function PartnerV2AddStudentPage() {
         </Button>
         <div>
           <h1 className="text-2xl font-semibold">Add New Student</h1>
-          <p className="text-muted-foreground text-sm">Create a new student record</p>
+          <p className="text-muted-foreground text-sm">Add a student record. They can claim their account later using their email.</p>
         </div>
       </div>
 
       <Card>
         <CardContent className="p-6">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid grid-cols-4 mb-6">
-              <TabsTrigger value="account" className="flex items-center gap-2">
-                <IconUser className="h-4 w-4" />
-                Account
-              </TabsTrigger>
+            <TabsList className="grid grid-cols-3 mb-6">
               <TabsTrigger value="personal" className="flex items-center gap-2">
                 <IconUser className="h-4 w-4" />
                 Personal
@@ -157,157 +152,160 @@ export default function PartnerV2AddStudentPage() {
               </TabsTrigger>
             </TabsList>
 
-            {/* Account Tab */}
-            <TabsContent value="account" className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email *</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="student@example.com"
-                    value={formData.email}
-                    onChange={(e) => handleInputChange('email', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password">Temporary Password (Optional)</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="Set a password for the student"
-                    value={formData.password}
-                    onChange={(e) => handleInputChange('password', e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    If no password is set, the student won&apos;t have login access.
-                  </p>
-                </div>
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="full_name">Full Name *</Label>
-                  <Input
-                    id="full_name"
-                    placeholder="Student's full name"
-                    value={formData.full_name}
-                    onChange={(e) => handleInputChange('full_name', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="phone">Phone Number</Label>
-                  <Input
-                    id="phone"
-                    placeholder="+1234567890"
-                    value={formData.phone}
-                    onChange={(e) => handleInputChange('phone', e.target.value)}
-                  />
-                </div>
-              </div>
-            </TabsContent>
-
             {/* Personal Tab */}
             <TabsContent value="personal" className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="nationality">Nationality</Label>
-                  <Input
-                    id="nationality"
-                    placeholder="Country of nationality"
-                    value={formData.nationality}
-                    onChange={(e) => handleInputChange('nationality', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="date_of_birth">Date of Birth</Label>
-                  <Input
-                    id="date_of_birth"
-                    type="date"
-                    value={formData.date_of_birth}
-                    onChange={(e) => handleInputChange('date_of_birth', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="gender">Gender</Label>
-                  <Select value={formData.gender} onValueChange={(val) => handleInputChange('gender', val)}>
-                    <SelectTrigger id="gender">
-                      <SelectValue placeholder="Select gender" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="male">Male</SelectItem>
-                      <SelectItem value="female">Female</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="passport_number">Passport Number</Label>
-                  <Input
-                    id="passport_number"
-                    placeholder="Passport number"
-                    value={formData.passport_number}
-                    onChange={(e) => handleInputChange('passport_number', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="passport_expiry_date">Passport Expiry Date</Label>
-                  <Input
-                    id="passport_expiry_date"
-                    type="date"
-                    value={formData.passport_expiry_date}
-                    onChange={(e) => handleInputChange('passport_expiry_date', e.target.value)}
-                  />
+              {/* Basic Information Section */}
+              <div>
+                <h3 className="text-lg font-semibold mb-4">Basic Information</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email *</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      placeholder="student@example.com"
+                      value={formData.email}
+                      onChange={(e) => handleInputChange('email', e.target.value)}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Student will use this email to claim their account later
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Phone Number</Label>
+                    <Input
+                      id="phone"
+                      placeholder="+1234567890"
+                      value={formData.phone}
+                      onChange={(e) => handleInputChange('phone', e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="full_name">Full Name *</Label>
+                    <Input
+                      id="full_name"
+                      placeholder="Student's full name"
+                      value={formData.full_name}
+                      onChange={(e) => handleInputChange('full_name', e.target.value)}
+                    />
+                  </div>
                 </div>
               </div>
 
               <Separator className="my-6" />
 
-              <div className="space-y-2">
-                <Label htmlFor="current_address">Current Address</Label>
-                <Textarea
-                  id="current_address"
-                  placeholder="Current residential address"
-                  value={formData.current_address}
-                  onChange={(e) => handleInputChange('current_address', e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="permanent_address">Permanent Address</Label>
-                <Textarea
-                  id="permanent_address"
-                  placeholder="Permanent home address"
-                  value={formData.permanent_address}
-                  onChange={(e) => handleInputChange('permanent_address', e.target.value)}
-                />
+              {/* Personal Details Section */}
+              <div>
+                <h3 className="text-lg font-semibold mb-4">Personal Details</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="nationality">Nationality</Label>
+                    <Input
+                      id="nationality"
+                      placeholder="Country of nationality"
+                      value={formData.nationality}
+                      onChange={(e) => handleInputChange('nationality', e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="date_of_birth">Date of Birth</Label>
+                    <Input
+                      id="date_of_birth"
+                      type="date"
+                      value={formData.date_of_birth}
+                      onChange={(e) => handleInputChange('date_of_birth', e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="gender">Gender</Label>
+                    <Select value={formData.gender} onValueChange={(val) => handleInputChange('gender', val)}>
+                      <SelectTrigger id="gender">
+                        <SelectValue placeholder="Select gender" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="male">Male</SelectItem>
+                        <SelectItem value="female">Female</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="passport_number">Passport Number</Label>
+                    <Input
+                      id="passport_number"
+                      placeholder="Passport number"
+                      value={formData.passport_number}
+                      onChange={(e) => handleInputChange('passport_number', e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="passport_expiry_date">Passport Expiry Date</Label>
+                    <Input
+                      id="passport_expiry_date"
+                      type="date"
+                      value={formData.passport_expiry_date}
+                      onChange={(e) => handleInputChange('passport_expiry_date', e.target.value)}
+                    />
+                  </div>
+                </div>
               </div>
 
               <Separator className="my-6" />
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="emergency_contact_name">Emergency Contact Name</Label>
-                  <Input
-                    id="emergency_contact_name"
-                    placeholder="Contact name"
-                    value={formData.emergency_contact_name}
-                    onChange={(e) => handleInputChange('emergency_contact_name', e.target.value)}
-                  />
+              {/* Contact Information Section */}
+              <div>
+                <h3 className="text-lg font-semibold mb-4">Contact Information</h3>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="current_address">Current Address</Label>
+                    <Textarea
+                      id="current_address"
+                      placeholder="Current residential address"
+                      value={formData.current_address}
+                      onChange={(e) => handleInputChange('current_address', e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="permanent_address">Permanent Address</Label>
+                    <Textarea
+                      id="permanent_address"
+                      placeholder="Permanent home address"
+                      value={formData.permanent_address}
+                      onChange={(e) => handleInputChange('permanent_address', e.target.value)}
+                    />
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="emergency_contact_phone">Emergency Contact Phone</Label>
-                  <Input
-                    id="emergency_contact_phone"
-                    placeholder="Contact phone"
-                    value={formData.emergency_contact_phone}
-                    onChange={(e) => handleInputChange('emergency_contact_phone', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="emergency_contact_relationship">Relationship</Label>
-                  <Input
-                    id="emergency_contact_relationship"
-                    placeholder="e.g. Parent, Guardian"
-                    value={formData.emergency_contact_relationship}
-                    onChange={(e) => handleInputChange('emergency_contact_relationship', e.target.value)}
-                  />
+
+                <Separator className="my-6" />
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="emergency_contact_name">Emergency Contact Name</Label>
+                    <Input
+                      id="emergency_contact_name"
+                      placeholder="Contact name"
+                      value={formData.emergency_contact_name}
+                      onChange={(e) => handleInputChange('emergency_contact_name', e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="emergency_contact_phone">Emergency Contact Phone</Label>
+                    <Input
+                      id="emergency_contact_phone"
+                      placeholder="Contact phone"
+                      value={formData.emergency_contact_phone}
+                      onChange={(e) => handleInputChange('emergency_contact_phone', e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="emergency_contact_relationship">Relationship</Label>
+                    <Input
+                      id="emergency_contact_relationship"
+                      placeholder="e.g. Parent, Guardian"
+                      value={formData.emergency_contact_relationship}
+                      onChange={(e) => handleInputChange('emergency_contact_relationship', e.target.value)}
+                    />
+                  </div>
                 </div>
               </div>
             </TabsContent>
