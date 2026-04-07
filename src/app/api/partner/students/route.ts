@@ -246,16 +246,27 @@ export async function GET(request: NextRequest) {
 // POST /api/partner/students - Create a new student (partner or partner team member only)
 export async function POST(request: NextRequest) {
   try {
+    console.log('=== Partner Students POST called');
+    
     const user = await verifyAuthToken(request);
+    console.log('Auth result:', user ? `User ${user.email} (role: ${user.role})` : 'No user');
+    
     if (!user) {
+      console.log('Returning 401: Unauthorized');
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    
     const partnerId = getPartnerIdForUser(user);
+    console.log('Partner ID:', partnerId || 'Not found');
+    
     if (!partnerId) {
+      console.log('Returning 403: Not a partner or team member');
       return NextResponse.json({ error: 'Unauthorized: Not a partner or team member' }, { status: 403 });
     }
 
     const body = await request.json();
+    console.log('Received body:', JSON.stringify(body, null, 2));
+    
     const {
       email,
       full_name,
@@ -286,22 +297,30 @@ export async function POST(request: NextRequest) {
 
     // Validate required fields
     if (!email || !full_name) {
+      console.log('Validation failed: email or full_name missing');
       return NextResponse.json(
         { error: 'Email and full name are required' },
         { status: 400 }
       );
     }
+    
+    console.log('Validation passed. Email:', email, 'Name:', full_name);
 
     const supabase = getSupabaseClient();
+    console.log('Supabase client created');
 
     // Check if user already exists
-    const { data: existingUser } = await supabase
+    console.log('Checking if user already exists...');
+    const { data: existingUser, error: checkError } = await supabase
       .from('users')
       .select('id')
       .eq('email', email)
-      .single();
+      .maybeSingle();
+
+    console.log('Check result - error:', checkError?.message, 'exists:', !!existingUser);
 
     if (existingUser) {
+      console.log('User already exists, returning 409');
       return NextResponse.json(
         { error: 'Student with this email already exists' },
         { status: 409 }
@@ -312,6 +331,7 @@ export async function POST(request: NextRequest) {
     // First, create auth user if password is provided
     let authUserId: string | null = null;
     if (password) {
+      console.log('Password provided, creating auth user...');
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email,
         password,
@@ -321,13 +341,19 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Failed to create user account' }, { status: 500 });
       }
       authUserId = authData.user?.id || null;
+      console.log('Auth user created:', authUserId);
+    } else {
+      console.log('No password provided, creating user without auth account');
     }
 
     // Create user in users table
+    const userId = authUserId || crypto.randomUUID();
+    console.log('Creating user in users table with ID:', userId);
+    
     const { data: newUser, error: userError } = await supabase
       .from('users')
       .insert({
-        id: authUserId || crypto.randomUUID(),
+        id: userId,
         email,
         full_name,
         phone: phone || null,
@@ -337,12 +363,17 @@ export async function POST(request: NextRequest) {
       .select('id, email, full_name, phone, created_at')
       .single();
 
+    console.log('User insert result - error:', userError?.message, 'data:', !!newUser);
+
     if (userError) {
       console.error('Error creating user:', userError);
-      return NextResponse.json({ error: 'Failed to create student' }, { status: 500 });
+      return NextResponse.json({ error: 'Failed to create student', details: userError.message }, { status: 500 });
     }
 
+    console.log('User created successfully:', newUser.id);
+
     // Create corresponding record in students table
+    console.log('Creating student record...');
     const { data: newStudent, error: studentError } = await supabase
       .from('students')
       .insert({
@@ -371,11 +402,14 @@ export async function POST(request: NextRequest) {
       .select('*')
       .single();
 
+    console.log('Student record insert result - error:', studentError?.message, 'data:', !!newStudent);
+
     if (studentError) {
       console.error('Error creating student record:', studentError);
       // Don't fail the whole request if student record fails, just log it
     }
 
+    console.log('Student creation complete! Returning success');
     return NextResponse.json({ 
       student: {
         ...newUser,
@@ -384,6 +418,10 @@ export async function POST(request: NextRequest) {
     }, { status: 201 });
   } catch (error) {
     console.error('Error in partner students POST:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    console.error('Error stack:', error instanceof Error ? error.stack : 'No stack');
+    return NextResponse.json({ 
+      error: 'Internal server error', 
+      details: error instanceof Error ? error.message : String(error) 
+    }, { status: 500 });
   }
 }
