@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -238,33 +238,26 @@ export default function PartnerV2AddStudentPage() {
 
   // Initialize async email validation
   const [authToken, setAuthToken] = useState<string | null>(null);
-  const authCheckRef = useRef(false);
   
-  // Check authentication on page load
+  // Check authentication on page load (run once)
   useEffect(() => {
-    // Prevent multiple auth checks
-    if (authCheckRef.current) return;
-    authCheckRef.current = true;
-    
     const token = localStorage.getItem('sica_auth_token');
     
     // Check if token exists and is valid (JWT tokens are typically > 100 chars)
-    if (!token) {
+    if (!token || token.length < 50) {
+      // Clear invalid tokens
+      localStorage.removeItem('sica_auth_token');
+      localStorage.removeItem('sica_user_data');
+      
+      // Redirect to sign in
       toast.error('Please sign in first');
       router.push('/signin');
       return;
     }
     
-    if (token.length < 50) {
-      toast.error('Your session has expired. Please sign in again.');
-      localStorage.removeItem('sica_auth_token');
-      localStorage.removeItem('sica_user_data');
-      router.push('/signin');
-      return;
-    }
-    
     setAuthToken(token);
-  }, [router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Empty dependency array - run only once on mount
 
   const asyncEmailValidation = useAsyncEmailValidation({
     debounceMs: 500,
