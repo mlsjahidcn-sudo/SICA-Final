@@ -119,6 +119,9 @@ export default function LeadsPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [newLeadType, setNewLeadType] = useState<'b2c' | 'b2b'>('b2c');
   const [isLoading, setIsLoading] = useState(false);
+  const [b2cSource, setB2cSource] = useState<string>('');
+  const [b2bSource, setB2bSource] = useState<string>('');
+  const [b2bOrgType, setB2bOrgType] = useState<string>('');
   
   useEffect(() => {
     if (!authLoading && (!user || user.role !== 'admin')) {
@@ -182,21 +185,41 @@ export default function LeadsPage() {
     
     try {
       const token = localStorage.getItem('sica_auth_token');
+      
+      const payload: any = {
+        type: newLeadType,
+        ...data
+      };
+      
+      // Add controlled Select values
+      if (newLeadType === 'b2c' && b2cSource) {
+        payload.source = b2cSource;
+      }
+      if (newLeadType === 'b2b') {
+        if (b2bSource) payload.source = b2bSource;
+        if (b2bOrgType) payload.organization_type = b2bOrgType;
+      }
+      
       const res = await fetch('/api/admin/leads', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          type: newLeadType,
-          ...data
-        }),
+        body: JSON.stringify(payload),
       });
       
-      if (!res.ok) throw new Error('Failed to create lead');
+      if (!res.ok) {
+        const errorText = await res.text();
+        console.error('Server response:', errorText);
+        throw new Error('Failed to create lead');
+      }
       
       setIsCreateDialogOpen(false);
+      // Reset form states
+      setB2cSource('');
+      setB2bSource('');
+      setB2bOrgType('');
       fetchLeads();
     } catch (error) {
       console.error('Error creating lead:', error);
@@ -295,7 +318,15 @@ export default function LeadsPage() {
                     Manage your prospective students and partners
                   </p>
                 </div>
-                <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+                <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
+                  setIsCreateDialogOpen(open);
+                  if (!open) {
+                    // Reset form states when closing
+                    setB2cSource('');
+                    setB2bSource('');
+                    setB2bOrgType('');
+                  }
+                }}>
                   <DialogTrigger asChild>
                     <Button>
                       <Plus className="mr-2 h-4 w-4" />
@@ -343,7 +374,7 @@ export default function LeadsPage() {
                             </div>
                             <div className="space-y-2">
                               <Label>Source</Label>
-                              <Select name="source">
+                              <Select value={b2cSource} onValueChange={setB2cSource}>
                                 <SelectTrigger>
                                   <SelectValue placeholder="Select source" />
                                 </SelectTrigger>
@@ -396,7 +427,7 @@ export default function LeadsPage() {
                           <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <Label>Organization Type</Label>
-                              <Select name="organization_type">
+                              <Select value={b2bOrgType} onValueChange={setB2bOrgType}>
                                 <SelectTrigger>
                                   <SelectValue placeholder="Select type" />
                                 </SelectTrigger>
@@ -410,7 +441,7 @@ export default function LeadsPage() {
                             </div>
                             <div className="space-y-2">
                               <Label>Source</Label>
-                              <Select name="source">
+                              <Select value={b2bSource} onValueChange={setB2bSource}>
                                 <SelectTrigger>
                                   <SelectValue placeholder="Select source" />
                                 </SelectTrigger>
