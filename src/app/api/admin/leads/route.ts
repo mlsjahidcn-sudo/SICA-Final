@@ -76,30 +76,39 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    console.log('=== Leads API POST called');
+    
     const supabase = getSupabaseClient();
     const adminCheck = await verifyAdmin(request);
+    console.log('Admin check result:', adminCheck instanceof NextResponse ? 'Failed' : 'Success');
+    
     if (adminCheck instanceof NextResponse) {
       return adminCheck;
     }
     
     const body = await request.json();
+    console.log('Received body:', body);
     
+    console.log('Inserting lead into database...');
     const { data, error } = await supabase
       .from('leads')
       .insert(body)
       .select()
       .single();
       
+    console.log('Insert result - error:', error?.message, 'data:', !!data);
+    
     if (error) {
       console.error('Error creating lead:', error);
-      return NextResponse.json({ error: 'Failed to create lead' }, { status: 500 });
+      return NextResponse.json({ error: 'Failed to create lead', details: error.message }, { status: 500 });
     }
     
+    console.log('Lead created successfully:', data?.id);
     return NextResponse.json(data);
   } catch (error) {
     console.error('Leads POST error:', error);
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: 'Internal server error', details: String(error) },
       { status: 500 }
     );
   }

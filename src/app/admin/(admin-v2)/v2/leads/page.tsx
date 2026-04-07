@@ -179,12 +179,21 @@ export default function LeadsPage() {
   const handleCreateLead = async (e: React.FormEvent<HTMLFormElement>) => {
     if (!user) return;
     
+    console.log('=== handleCreateLead called');
     e.preventDefault();
+    
     const formData = new FormData(e.currentTarget);
     const data = Object.fromEntries(formData);
     
+    console.log('Form data:', data);
+    console.log('newLeadType:', newLeadType);
+    console.log('b2cSource:', b2cSource);
+    console.log('b2bSource:', b2bSource);
+    console.log('b2bOrgType:', b2bOrgType);
+    
     try {
       const token = localStorage.getItem('sica_auth_token');
+      console.log('Token exists:', !!token);
       
       const payload: any = {
         type: newLeadType,
@@ -200,6 +209,8 @@ export default function LeadsPage() {
         if (b2bOrgType) payload.organization_type = b2bOrgType;
       }
       
+      console.log('Sending payload:', payload);
+      
       const res = await fetch('/api/admin/leads', {
         method: 'POST',
         headers: { 
@@ -209,11 +220,16 @@ export default function LeadsPage() {
         body: JSON.stringify(payload),
       });
       
+      console.log('Response status:', res.status);
+      
       if (!res.ok) {
         const errorText = await res.text();
         console.error('Server response:', errorText);
-        throw new Error('Failed to create lead');
+        throw new Error(`Failed to create lead: ${res.status} - ${errorText}`);
       }
+      
+      const result = await res.json();
+      console.log('Lead created successfully:', result);
       
       setIsCreateDialogOpen(false);
       // Reset form states
@@ -223,6 +239,7 @@ export default function LeadsPage() {
       fetchLeads();
     } catch (error) {
       console.error('Error creating lead:', error);
+      alert(`Failed to create lead: ${error}`);
     }
   };
 
