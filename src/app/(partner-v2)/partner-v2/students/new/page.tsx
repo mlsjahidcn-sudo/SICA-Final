@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
 import {
   IconArrowLeft,
   IconLoader2,
@@ -27,9 +28,14 @@ import {
   IconTrash,
   IconCloudUpload,
   IconCloudCheck,
+  IconCircleCheck,
+  IconCircleX,
+  IconAlertCircle,
 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { useDraftSave } from '@/hooks/use-draft-save';
+import { useFormCompletion } from '@/hooks/use-form-completion';
+import { ProgressBar } from '@/components/ui/progress-bar';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -58,6 +64,49 @@ function formatTimeAgo(date: Date): string {
   const diffDay = Math.floor(diffHour / 24);
   return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`;
 }
+
+// Form sections configuration for completion tracking
+const FORM_SECTIONS = [
+  {
+    name: 'Personal',
+    fields: [
+      { key: 'email', required: true },
+      { key: 'full_name', required: true },
+      { key: 'phone', required: false },
+      { key: 'nationality', required: false },
+      { key: 'date_of_birth', required: false },
+      { key: 'gender', required: false },
+      { key: 'passport_number', required: false },
+      { key: 'passport_expiry_date', required: false },
+      { key: 'current_address', required: false },
+      { key: 'permanent_address', required: false },
+      { key: 'emergency_contact_name', required: false },
+      { key: 'emergency_contact_phone', required: false },
+      { key: 'emergency_contact_relationship', required: false },
+    ],
+  },
+  {
+    name: 'Academic',
+    fields: [
+      { key: 'highest_education', required: false },
+      { key: 'institution_name', required: false },
+      { key: 'field_of_study', required: false },
+      { key: 'graduation_date', required: false },
+      { key: 'gpa', required: false },
+      { key: 'hsk_level', required: false },
+      { key: 'hsk_score', required: false },
+      { key: 'ielts_score', required: false },
+      { key: 'toefl_score', required: false },
+    ],
+  },
+  {
+    name: 'Additional',
+    fields: [
+      { key: 'personal_statement', required: false },
+      { key: 'study_plan', required: false },
+    ],
+  },
+];
 
 export default function PartnerV2AddStudentPage() {
   const router = useRouter();
@@ -113,6 +162,17 @@ export default function PartnerV2AddStudentPage() {
       });
     },
   });
+
+  // Calculate form completion
+  const completion = useFormCompletion({
+    data: formData,
+    sections: FORM_SECTIONS,
+  });
+
+  // Get section completion by name
+  const getSectionCompletion = (sectionName: string) => {
+    return completion.sections.find(s => s.name === sectionName);
+  };
 
   // Save draft before page unload
   useEffect(() => {
@@ -192,58 +252,129 @@ export default function PartnerV2AddStudentPage() {
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-6">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-6">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.back()}>
-            <IconArrowLeft className="h-5 w-5" />
-          </Button>
-          <div>
-            <h1 className="text-2xl font-semibold">Add New Student</h1>
-            <p className="text-muted-foreground text-sm">Add a student record. They can claim their account later using their email.</p>
+      <div className="mb-6">
+        <div className="flex items-start justify-between gap-4 mb-4">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={() => router.back()}>
+              <IconArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-2xl font-semibold">Add New Student</h1>
+              <p className="text-muted-foreground text-sm">Add a student record. They can claim their account later using their email.</p>
+            </div>
+          </div>
+          
+          {/* Draft Status & Actions */}
+          <div className="flex items-center gap-2">
+            {isSaving && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <IconCloudUpload className="h-4 w-4 animate-pulse" />
+                <span>Saving...</span>
+              </div>
+            )}
+            {!isSaving && hasDraft && lastSaved && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <IconCloudCheck className="h-4 w-4 text-green-500" />
+                <span>Draft saved {formatTimeAgo(lastSaved)}</span>
+              </div>
+            )}
+            
+            {hasDraft && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive">
+                    <IconTrash className="h-4 w-4 mr-2" />
+                    Clear Draft
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Clear Draft?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This will delete all your unsaved changes. This action cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={clearDraft} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                      Clear Draft
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
           </div>
         </div>
-        
-        {/* Draft Status & Actions */}
-        <div className="flex items-center gap-2">
-          {isSaving && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <IconCloudUpload className="h-4 w-4 animate-pulse" />
-              <span>Saving...</span>
+
+        {/* Progress Bar & Completion Stats */}
+        <Card className="p-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {completion.canSubmit ? (
+                  <IconCircleCheck className="h-5 w-5 text-green-500" />
+                ) : (
+                  <IconAlertCircle className="h-5 w-5 text-yellow-500" />
+                )}
+                <span className="font-medium">
+                  {completion.canSubmit ? 'Ready to Submit' : 'Incomplete Form'}
+                </span>
+              </div>
+              <div className="flex items-center gap-3 text-sm">
+                <span className="text-muted-foreground">
+                  <span className="font-medium text-foreground">{completion.completedFields}</span>/{completion.totalFields} fields filled
+                </span>
+                <Separator orientation="vertical" className="h-4" />
+                <span className="text-muted-foreground">
+                  <span className="font-medium text-foreground">{completion.requiredFieldsCompleted}</span>/{completion.totalRequiredFields} required
+                </span>
+              </div>
             </div>
-          )}
-          {!isSaving && hasDraft && lastSaved && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <IconCloudCheck className="h-4 w-4 text-green-500" />
-              <span>Draft saved {formatTimeAgo(lastSaved)}</span>
+            
+            <ProgressBar percentage={completion.overallPercentage} size="lg" />
+            
+            {/* Section Completion Badges */}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {completion.sections.map((section) => (
+                <Badge
+                  key={section.name}
+                  variant={section.isComplete ? 'default' : section.hasRequiredMissing ? 'destructive' : 'secondary'}
+                  className="gap-1.5"
+                >
+                  {section.isComplete ? (
+                    <IconCheck className="h-3 w-3" />
+                  ) : section.hasRequiredMissing ? (
+                    <IconCircleX className="h-3 w-3" />
+                  ) : (
+                    <IconCircleCheck className="h-3 w-3 opacity-50" />
+                  )}
+                  {section.name}
+                  <span className="ml-1 text-xs opacity-80">
+                    {section.percentage}%
+                  </span>
+                </Badge>
+              ))}
             </div>
-          )}
-          
-          {hasDraft && (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive">
-                  <IconTrash className="h-4 w-4 mr-2" />
-                  Clear Draft
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Clear Draft?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This will delete all your unsaved changes. This action cannot be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={clearDraft} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                    Clear Draft
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          )}
-        </div>
+          </div>
+        </Card>
       </div>
+
+      {/* Missing Required Fields Warning */}
+      {!completion.canSubmit && completion.missingRequiredFields.length > 0 && (
+        <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+          <div className="flex items-start gap-2">
+            <IconAlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium text-yellow-900 dark:text-yellow-100 mb-1">
+                Required fields missing
+              </p>
+              <p className="text-sm text-yellow-800 dark:text-yellow-200">
+                Please fill in: <strong>{completion.missingRequiredFields.join(', ')}</strong>
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Draft Loaded Banner */}
       {hasDraft && (
@@ -268,17 +399,26 @@ export default function PartnerV2AddStudentPage() {
         <CardContent className="p-6">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid grid-cols-3 mb-6">
-              <TabsTrigger value="personal" className="flex items-center gap-2">
+              <TabsTrigger value="personal" className="flex items-center gap-2 relative">
                 <IconUser className="h-4 w-4" />
                 Personal
+                {getSectionCompletion('Personal')?.isComplete && (
+                  <IconCheck className="h-3 w-3 text-green-500 absolute -top-1 -right-1" />
+                )}
               </TabsTrigger>
-              <TabsTrigger value="academic" className="flex items-center gap-2">
+              <TabsTrigger value="academic" className="flex items-center gap-2 relative">
                 <IconBook className="h-4 w-4" />
                 Academic
+                {getSectionCompletion('Academic')?.isComplete && (
+                  <IconCheck className="h-3 w-3 text-green-500 absolute -top-1 -right-1" />
+                )}
               </TabsTrigger>
-              <TabsTrigger value="additional" className="flex items-center gap-2">
+              <TabsTrigger value="additional" className="flex items-center gap-2 relative">
                 <IconFileText className="h-4 w-4" />
                 Additional
+                {getSectionCompletion('Additional')?.isComplete && (
+                  <IconCheck className="h-3 w-3 text-green-500 absolute -top-1 -right-1" />
+                )}
               </TabsTrigger>
             </TabsList>
 
@@ -289,13 +429,23 @@ export default function PartnerV2AddStudentPage() {
                 <h3 className="text-lg font-semibold mb-4">Basic Information</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="email">Email *</Label>
+                    <Label htmlFor="email" className="flex items-center gap-1">
+                      Email
+                      <span className="text-destructive">*</span>
+                      {!formData.email && (
+                        <span className="text-xs text-muted-foreground ml-auto">(required)</span>
+                      )}
+                      {formData.email && (
+                        <IconCheck className="h-3 w-3 text-green-500 ml-auto" />
+                      )}
+                    </Label>
                     <Input
                       id="email"
                       type="email"
                       placeholder="student@example.com"
                       value={formData.email}
                       onChange={(e) => handleInputChange('email', e.target.value)}
+                      className={!formData.email ? 'border-orange-300 dark:border-orange-700' : 'border-green-300 dark:border-green-700'}
                     />
                     <p className="text-xs text-muted-foreground">
                       Student will use this email to claim their account later
@@ -311,12 +461,22 @@ export default function PartnerV2AddStudentPage() {
                     />
                   </div>
                   <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="full_name">Full Name *</Label>
+                    <Label htmlFor="full_name" className="flex items-center gap-1">
+                      Full Name
+                      <span className="text-destructive">*</span>
+                      {!formData.full_name && (
+                        <span className="text-xs text-muted-foreground ml-auto">(required)</span>
+                      )}
+                      {formData.full_name && (
+                        <IconCheck className="h-3 w-3 text-green-500 ml-auto" />
+                      )}
+                    </Label>
                     <Input
                       id="full_name"
                       placeholder="Student's full name"
                       value={formData.full_name}
                       onChange={(e) => handleInputChange('full_name', e.target.value)}
+                      className={!formData.full_name ? 'border-orange-300 dark:border-orange-700' : 'border-green-300 dark:border-green-700'}
                     />
                   </div>
                 </div>
