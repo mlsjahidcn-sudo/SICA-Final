@@ -36,6 +36,7 @@ import { toast } from 'sonner';
 import { useDraftSave } from '@/hooks/use-draft-save';
 import { useFormCompletion } from '@/hooks/use-form-completion';
 import { useFormValidation, getFieldValidationState } from '@/hooks/use-form-validation';
+import { useAsyncEmailValidation } from '@/hooks/use-async-email-validation';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { ValidationMessage } from '@/components/ui/validation-message';
 import {
@@ -235,8 +236,21 @@ export default function PartnerV2AddStudentPage() {
   // Initialize form validation
   const validation = useFormValidation(formData, VALIDATION_CONFIG);
 
-  // Check if form is valid for submission (only check required fields)
-  const isFormValid = validation.isValid;
+  // Initialize async email validation
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  
+  useEffect(() => {
+    const token = localStorage.getItem('sica_auth_token');
+    setAuthToken(token);
+  }, []);
+
+  const asyncEmailValidation = useAsyncEmailValidation({
+    debounceMs: 500,
+    authToken,
+  });
+
+  // Check if form is valid for submission (sync + async validation)
+  const isFormValid = validation.isValid && asyncEmailValidation.isValid !== false;
 
   // Get section completion by name
   const getSectionCompletion = (sectionName: string) => {
@@ -254,6 +268,11 @@ export default function PartnerV2AddStudentPage() {
 
   const handleInputChange = (field: string, value: string) => {
     updateField(field as any, value);
+    
+    // Trigger async email validation when email changes
+    if (field === 'email') {
+      asyncEmailValidation.validateEmail(value);
+    }
   };
 
   const handleSubmit = async (action: 'save' | 'save_apply' = 'save') => {
@@ -479,7 +498,10 @@ export default function PartnerV2AddStudentPage() {
             <div className="text-sm text-yellow-900 dark:text-yellow-100">
               <strong>Validation errors:</strong> Please fix the following issues before submitting:
               <ul className="list-disc list-inside mt-1 space-y-0.5">
-                {!validation.fields.email.isValid && (
+                {asyncEmailValidation.error && (
+                  <li>Email: {asyncEmailValidation.error}</li>
+                )}
+                {!asyncEmailValidation.error && !validation.fields.email.isValid && (
                   <li>Email: {validation.fields.email.errors[0]}</li>
                 )}
                 {!validation.fields.full_name.isValid && (
@@ -492,7 +514,7 @@ export default function PartnerV2AddStudentPage() {
       )}
 
       {/* Form Ready Banner */}
-      {isFormValid && (
+      {isFormValid && asyncEmailValidation.isValid === true && (
         <div className="mb-4 p-3 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg">
           <div className="flex items-center gap-2">
             <IconCircleCheck className="h-4 w-4 text-green-600 dark:text-green-400" />
@@ -543,6 +565,12 @@ export default function PartnerV2AddStudentPage() {
                       {!formData.email && (
                         <span className="text-xs text-muted-foreground ml-auto">(required)</span>
                       )}
+                      {asyncEmailValidation.isValidating && (
+                        <span className="text-xs text-blue-600 dark:text-blue-400 ml-auto flex items-center gap-1">
+                          <IconLoader2 className="h-3 w-3 animate-spin" />
+                          Checking...
+                        </span>
+                      )}
                     </Label>
                     <Input
                       id="email"
@@ -551,17 +579,40 @@ export default function PartnerV2AddStudentPage() {
                       value={formData.email}
                       onChange={(e) => handleInputChange('email', e.target.value)}
                       onBlur={() => validation.touchField('email')}
-                      className={getFieldValidationState(
-                        validation.fields.email,
-                        validation.touchedFields.has('email'),
-                        !formData.email
-                      )}
+                      className={
+                        asyncEmailValidation.isValid === false 
+                          ? 'border-destructive dark:border-destructive'
+                          : asyncEmailValidation.isValid === true
+                          ? 'border-green-500 dark:border-green-600'
+                          : getFieldValidationState(
+                              validation.fields.email,
+                              validation.touchedFields.has('email'),
+                              !formData.email
+                            )
+                      }
                     />
-                    <ValidationMessage
-                      errors={validation.fields.email.errors}
-                      isValid={validation.fields.email.isValid}
-                      showSuccess={false}
-                    />
+                    {/* Show async validation errors first */}
+                    {asyncEmailValidation.error && (
+                      <ValidationMessage
+                        errors={[asyncEmailValidation.error]}
+                        isValid={false}
+                        showSuccess={false}
+                      />
+                    )}
+                    {/* Show sync validation errors if no async errors */}
+                    {!asyncEmailValidation.error && (
+                      <ValidationMessage
+                        errors={validation.fields.email.errors}
+                        isValid={validation.fields.email.isValid}
+                        showSuccess={false}
+                      />
+                    )}
+                    {/* Show async validation suggestion */}
+                    {asyncEmailValidation.suggestion && (
+                      <p className="text-xs text-blue-600 dark:text-blue-400">
+                        {asyncEmailValidation.suggestion}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       Student will use this email to claim their account later
                     </p>

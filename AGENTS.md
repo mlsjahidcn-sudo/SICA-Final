@@ -456,6 +456,11 @@
   - 即时错误提示和建议
   - 验证状态视觉反馈（成功/错误/警告边框）
   - 表单整体验证状态汇总
+- **邮箱重复检测**：
+  - 异步检查邮箱是否已被注册
+  - 500ms 防抖避免频繁请求
+  - 显示验证加载状态
+  - 提供友好建议（如邮箱已存在可创建申请）
 - **学生认领**：学生使用邮箱认领账号并设置密码
 
 **页面路由**：
@@ -463,6 +468,7 @@
 
 **API 端点**：
 - `POST /api/partner/students` - 创建学生记录
+- `GET /api/partner/students/check-email` - 检查邮箱是否已注册
 
 **数据表**：
 - `students` - 学生信息表
@@ -470,7 +476,7 @@
   - 其他字段：email、full_name、phone、nationality、passport 等
 
 **验证规则**：
-- **Email**：必填，格式验证
+- **Email**：必填，格式验证，重复检测
 - **Full Name**：必填，长度 2-100 字符
 - **Phone**：格式验证（可选）
 - **Passport Number**：6-12 位字母数字（可选）
@@ -484,6 +490,7 @@
 - `src/hooks/use-draft-save.ts` - 自动保存草稿 Hook
 - `src/hooks/use-form-completion.ts` - 表单完成度计算 Hook
 - `src/hooks/use-form-validation.ts` - 实时验证 Hook
+- `src/hooks/use-async-email-validation.ts` - 异步邮箱验证 Hook
 - `src/components/ui/progress-bar.tsx` - 进度条组件
 - `src/components/ui/validation-message.tsx` - 验证消息组件
 
@@ -493,6 +500,7 @@
 - 验证错误汇总提示
 - 表单有效时显示"Ready to submit"提示
 - 提交按钮根据验证状态启用/禁用
+- 邮箱验证显示加载动画和友好提示
 
 ### 设置与个人资料 (Settings & Profile)
 
