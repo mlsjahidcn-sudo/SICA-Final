@@ -239,10 +239,27 @@ export default function PartnerV2AddStudentPage() {
   // Initialize async email validation
   const [authToken, setAuthToken] = useState<string | null>(null);
   
+  // Check authentication on page load
   useEffect(() => {
     const token = localStorage.getItem('sica_auth_token');
+    
+    // Check if token exists and is valid (JWT tokens are typically > 100 chars)
+    if (!token) {
+      toast.error('Please sign in first');
+      router.push('/signin');
+      return;
+    }
+    
+    if (token.length < 50) {
+      toast.error('Your session has expired. Please sign in again.');
+      localStorage.removeItem('sica_auth_token');
+      localStorage.removeItem('sica_user_data');
+      router.push('/signin');
+      return;
+    }
+    
     setAuthToken(token);
-  }, []);
+  }, [router]);
 
   const asyncEmailValidation = useAsyncEmailValidation({
     debounceMs: 500,
@@ -291,9 +308,21 @@ export default function PartnerV2AddStudentPage() {
     setIsSubmitting(true);
     try {
       const token = localStorage.getItem('sica_auth_token');
+      
+      // Validate token exists and has reasonable length (JWT tokens are typically > 100 chars)
       if (!token) {
         toast.error('Please sign in first');
         router.push('/signin');
+        return;
+      }
+
+      if (token.length < 50) {
+        toast.error('Your session has expired. Please sign in again.', {
+          description: 'The authentication token is invalid. You will be redirected to sign in.',
+        });
+        localStorage.removeItem('sica_auth_token');
+        localStorage.removeItem('sica_user_data');
+        setTimeout(() => router.push('/signin'), 2000);
         return;
       }
 
@@ -308,6 +337,17 @@ export default function PartnerV2AddStudentPage() {
       });
 
       console.log('Response status:', response.status);
+      
+      if (response.status === 401) {
+        toast.error('Your session has expired. Please sign in again.', {
+          description: 'You will be redirected to the sign in page.',
+        });
+        localStorage.removeItem('sica_auth_token');
+        localStorage.removeItem('sica_user_data');
+        setTimeout(() => router.push('/signin'), 2000);
+        return;
+      }
+      
       if (response.ok) {
         const data = await response.json();
         console.log('Student created successfully:', data);
