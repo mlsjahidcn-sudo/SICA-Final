@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
     
     console.log('Executing query...');
     const { data, error } = await query;
-    console.log('Query complete - error:', error ? error?.message, 'data count:', data?.length);
+    console.log('Query complete - error:', error?.message || 'none', 'data count:', data?.length);
     
     if (error) {
       console.error('Error fetching leads:', error);
