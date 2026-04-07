@@ -1,32 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { verifyAdmin } from '@/lib/auth-utils';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const token = authHeader.split(' ')[1];
-    const supabaseAdmin = getSupabaseClient();
-    
-    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
-    
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const userRole = user.user_metadata?.role;
-    if (userRole !== 'admin') {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const supabase = getSupabaseClient();
+    const adminCheck = await verifyAdmin(request);
+    if (adminCheck instanceof NextResponse) {
+      return adminCheck;
     }
 
     const { id } = await params;
-    const supabase = getSupabaseClient();
     
     const { data, error } = await supabase
       .from('leads')
@@ -54,27 +41,13 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const token = authHeader.split(' ')[1];
-    const supabaseAdmin = getSupabaseClient();
-    
-    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
-    
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const userRole = user.user_metadata?.role;
-    if (userRole !== 'admin') {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const supabase = getSupabaseClient();
+    const adminCheck = await verifyAdmin(request);
+    if (adminCheck instanceof NextResponse) {
+      return adminCheck;
     }
 
     const { id } = await params;
-    const supabase = getSupabaseClient();
     const body = await request.json();
     
     const { data, error } = await supabase
@@ -104,27 +77,13 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const token = authHeader.split(' ')[1];
-    const supabaseAdmin = getSupabaseClient();
-    
-    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
-    
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const userRole = user.user_metadata?.role;
-    if (userRole !== 'admin') {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const supabase = getSupabaseClient();
+    const adminCheck = await verifyAdmin(request);
+    if (adminCheck instanceof NextResponse) {
+      return adminCheck;
     }
 
     const { id } = await params;
-    const supabase = getSupabaseClient();
     
     const { error } = await supabase
       .from('leads')
