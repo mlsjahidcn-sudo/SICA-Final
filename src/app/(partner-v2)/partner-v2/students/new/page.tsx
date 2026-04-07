@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -23,15 +23,48 @@ import {
   IconBook,
   IconFileText,
   IconCheck,
+  IconDeviceFloppy,
+  IconTrash,
+  IconCloudUpload,
+  IconCloudCheck,
 } from '@tabler/icons-react';
 import { toast } from 'sonner';
+import { useDraftSave } from '@/hooks/use-draft-save';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+
+// Helper function to format time ago
+function formatTimeAgo(date: Date): string {
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffSec = Math.floor(diffMs / 1000);
+  const diffMin = Math.floor(diffSec / 60);
+  
+  if (diffSec < 60) return 'just now';
+  if (diffMin < 60) return `${diffMin} minute${diffMin > 1 ? 's' : ''} ago`;
+  
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} hour${diffHour > 1 ? 's' : ''} ago`;
+  
+  const diffDay = Math.floor(diffHour / 24);
+  return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`;
+}
 
 export default function PartnerV2AddStudentPage() {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('personal');
   
-  const [formData, setFormData] = useState({
+  const initialFormData = {
     // Basic Info
     email: '',
     full_name: '',
@@ -60,10 +93,38 @@ export default function PartnerV2AddStudentPage() {
     // Additional
     personal_statement: '',
     study_plan: '',
+  };
+
+  const {
+    data: formData,
+    updateField,
+    saveDraft,
+    clearDraft,
+    hasDraft,
+    lastSaved,
+    isSaving,
+  } = useDraftSave({
+    key: 'partner-student-draft',
+    initialData: initialFormData,
+    debounceMs: 1000,
+    onLoad: (data) => {
+      toast.info('Draft loaded', {
+        description: 'Your previous work has been restored',
+      });
+    },
   });
 
+  // Save draft before page unload
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      saveDraft();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [saveDraft]);
+
   const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    updateField(field as any, value);
   };
 
   const handleSubmit = async (action: 'save' | 'save_apply' = 'save') => {
@@ -95,7 +156,13 @@ export default function PartnerV2AddStudentPage() {
       if (response.ok) {
         const data = await response.json();
         console.log('Student created successfully:', data);
-        toast.success('Student added successfully!');
+        
+        // Clear draft on successful submission
+        clearDraft();
+        
+        toast.success('Student added successfully!', {
+          description: `${formData.full_name} has been added to your student list.`,
+        });
         
         if (action === 'save_apply') {
           router.push(`/partner-v2/applications/new?student=${data.student.id}`);
@@ -107,6 +174,7 @@ export default function PartnerV2AddStudentPage() {
         try {
           const errData = await response.json();
           errorMsg = errData.error || `HTTP ${response.status}: ${response.statusText}`;
+          console.error('Server error details:', errData);
         } catch (parseErr) {
           errorMsg = `HTTP ${response.status}: ${response.statusText}`;
         }
@@ -124,15 +192,77 @@ export default function PartnerV2AddStudentPage() {
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-6">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-6">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
-          <IconArrowLeft className="h-5 w-5" />
-        </Button>
-        <div>
-          <h1 className="text-2xl font-semibold">Add New Student</h1>
-          <p className="text-muted-foreground text-sm">Add a student record. They can claim their account later using their email.</p>
+      <div className="flex items-start justify-between gap-4 mb-6">
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" size="icon" onClick={() => router.back()}>
+            <IconArrowLeft className="h-5 w-5" />
+          </Button>
+          <div>
+            <h1 className="text-2xl font-semibold">Add New Student</h1>
+            <p className="text-muted-foreground text-sm">Add a student record. They can claim their account later using their email.</p>
+          </div>
+        </div>
+        
+        {/* Draft Status & Actions */}
+        <div className="flex items-center gap-2">
+          {isSaving && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <IconCloudUpload className="h-4 w-4 animate-pulse" />
+              <span>Saving...</span>
+            </div>
+          )}
+          {!isSaving && hasDraft && lastSaved && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <IconCloudCheck className="h-4 w-4 text-green-500" />
+              <span>Draft saved {formatTimeAgo(lastSaved)}</span>
+            </div>
+          )}
+          
+          {hasDraft && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive">
+                  <IconTrash className="h-4 w-4 mr-2" />
+                  Clear Draft
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Clear Draft?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will delete all your unsaved changes. This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={clearDraft} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                    Clear Draft
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
       </div>
+
+      {/* Draft Loaded Banner */}
+      {hasDraft && (
+        <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg">
+          <div className="flex items-center gap-2">
+            <IconDeviceFloppy className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <p className="text-sm text-blue-900 dark:text-blue-100">
+              <strong>Draft loaded:</strong> Your previous work has been restored. Continue editing or{' '}
+              <button
+                onClick={clearDraft}
+                className="underline hover:no-underline font-medium"
+              >
+                start fresh
+              </button>
+              .
+            </p>
+          </div>
+        </div>
+      )}
 
       <Card>
         <CardContent className="p-6">
@@ -435,32 +565,64 @@ export default function PartnerV2AddStudentPage() {
           </Tabs>
 
           {/* Form Actions */}
-          <div className="flex items-center justify-end gap-3 mt-8 pt-6 border-t">
-            <Button
-              variant="outline"
-              onClick={() => router.back()}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={() => handleSubmit('save')}
-              disabled={isSubmitting}
-              className="gap-2"
-            >
-              {isSubmitting ? (
-                <IconLoader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <IconCheck className="h-4 w-4" />
-              )}
-              Save Student
-            </Button>
-            <Button
-              onClick={() => handleSubmit('save_apply')}
-              disabled={isSubmitting}
-            >
-              Save & Create Application
-            </Button>
+          <div className="mt-8 pt-6 border-t">
+            {/* Draft Status Indicator */}
+            {hasDraft && (
+              <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
+                <IconDeviceFloppy className="h-4 w-4" />
+                <span>
+                  Draft auto-saved {lastSaved ? formatTimeAgo(lastSaved) : 'recently'}
+                </span>
+              </div>
+            )}
+            
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-2 order-2 sm:order-1">
+                <Button
+                  variant="ghost"
+                  onClick={() => router.back()}
+                  disabled={isSubmitting}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={saveDraft}
+                  disabled={isSubmitting || isSaving}
+                  className="gap-2"
+                >
+                  <IconDeviceFloppy className="h-4 w-4" />
+                  Save Draft
+                </Button>
+              </div>
+              
+              <div className="flex items-center gap-3 order-1 sm:order-2 w-full sm:w-auto">
+                <Button
+                  onClick={() => handleSubmit('save')}
+                  disabled={isSubmitting}
+                  className="gap-2 flex-1 sm:flex-initial"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <IconLoader2 className="h-4 w-4 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <IconCheck className="h-4 w-4" />
+                      Save Student
+                    </>
+                  )}
+                </Button>
+                <Button
+                  onClick={() => handleSubmit('save_apply')}
+                  disabled={isSubmitting}
+                  className="flex-1 sm:flex-initial"
+                >
+                  {isSubmitting ? 'Saving...' : 'Save & Create Application'}
+                </Button>
+              </div>
+            </div>
           </div>
         </CardContent>
       </Card>
