@@ -560,7 +560,7 @@ export default function BlogEditor({ isEdit = false, postId }: BlogEditorProps) 
               <CardContent>
                 {formData.internal_links.length === 0 ? (
                   <p className="text-muted-foreground text-center py-8">
-                    Click "Suggest Links" to get relevant internal link suggestions
+                    Click &quot;Suggest Links&quot; to get relevant internal link suggestions
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -614,7 +614,7 @@ export default function BlogEditor({ isEdit = false, postId }: BlogEditorProps) 
               <CardContent>
                 {formData.faqs.length === 0 ? (
                   <p className="text-muted-foreground text-center py-8">
-                    No FAQs yet. Click "Add FAQ" to add some, or use AI generation!
+                    No FAQs yet. Click &quot;Add FAQ&quot; to add some, or use AI generation!
                   </p>
                 ) : (
                   <div className="space-y-4">

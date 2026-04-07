@@ -2,14 +2,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { verifyAuthToken } from '@/lib/auth-utils';
 
+interface User {
+  id: string;
+  email: string;
+  role: string;
+  partner_id?: string;
+}
+
 // Helper to get partner ID for the current user (either partner themselves or team member)
-function getPartnerIdForUser(user: any): string | null {
+function getPartnerIdForUser(user: User | null): string | null {
   // If user is a partner, use their own ID
-  if (user.role === 'partner') {
+  if (user?.role === 'partner') {
     return user.id;
   }
   // If user has partner_id (team member), use that
-  if (user.partner_id) {
+  if (user?.partner_id) {
     return user.partner_id;
   }
   return null;
@@ -187,7 +194,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Determine partner ID
-    let finalPartnerId: string | null = partnerId;
+    const finalPartnerId: string | null = partnerId;
 
     // Check if student already has an application for this program
     const { data: existing } = await supabase

@@ -112,11 +112,11 @@ export function ChatWidget() {
       try {
         const parsed = JSON.parse(saved);
         // Convert string dates back to Date objects
-        const hydrated = parsed.map((conv: any) => ({
+        const hydrated = parsed.map((conv: Conversation) => ({
           ...conv,
           createdAt: new Date(conv.createdAt),
           updatedAt: new Date(conv.updatedAt),
-          messages: conv.messages.map((msg: any) => ({
+          messages: conv.messages.map((msg: Message) => ({
             ...msg,
             timestamp: new Date(msg.timestamp)
           }))

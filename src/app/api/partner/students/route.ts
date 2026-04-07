@@ -3,8 +3,15 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { verifyAuthToken } from '@/lib/auth-utils';
 import crypto from 'node:crypto';
 
+interface User {
+  id: string;
+  email: string;
+  role: string;
+  partner_id?: string;
+}
+
 // Helper to get partner ID for the current user (either partner themselves or team member)
-function getPartnerIdForUser(user: any): string | null {
+function getPartnerIdForUser(user: User | null): string | null {
   if (!user) return null;
   // If user is a partner, use their own ID
   if (user.role === 'partner') {
@@ -141,7 +148,7 @@ export async function GET(request: NextRequest) {
     for (const userData of referredUsers || []) {
       if (!studentsMap.has(userData.id)) {
         // Get first student record (if any)
-        const studentRecords = (userData as any).students;
+        const studentRecords = userData.students as unknown as Array<{ nationality?: string }>;
         const studentRecord = Array.isArray(studentRecords) ? studentRecords[0] : undefined;
         studentsMap.set(userData.id, {
           id: userData.id,
@@ -290,8 +297,6 @@ export async function POST(request: NextRequest) {
       hsk_score,
       ielts_score,
       toefl_score,
-      study_plan,
-      personal_statement,
       password, // Optional: if provided, create account with password
     } = body;
 

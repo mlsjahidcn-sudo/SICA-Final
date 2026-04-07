@@ -148,7 +148,21 @@ export async function PUT(
       completedAt,
     } = body;
 
-    const updateData: any = {};
+    interface TaskUpdate {
+      title?: string;
+      description?: string;
+      status?: string;
+      priority?: string;
+      due_date?: string;
+      assignee_id?: string;
+      assignee_role?: string;
+      related_to_type?: string;
+      related_to_id?: string;
+      partner_id?: string;
+      completed_at?: string | null;
+    }
+
+    const updateData: TaskUpdate = {};
     if (title !== undefined) updateData.title = title;
     if (description !== undefined) updateData.description = description;
     if (status !== undefined) updateData.status = status;

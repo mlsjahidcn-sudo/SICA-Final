@@ -231,7 +231,17 @@ export default function AdminTasksPage() {
         ? `/api/admin/tasks/${editingTask.id}`
         : '/api/admin/tasks';
       
-      const requestBody: any = {
+      interface TaskRequestBody {
+        title: string;
+        description: string;
+        status: string;
+        priority: string;
+        dueDate?: string | null;
+        relatedToType?: string;
+        relatedToId?: string;
+      }
+
+      const requestBody: TaskRequestBody = {
         title: formData.title,
         description: formData.description,
         status: formData.status,

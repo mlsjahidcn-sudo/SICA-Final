@@ -195,7 +195,14 @@ export default function LeadsPage() {
       const token = localStorage.getItem('sica_auth_token');
       console.log('Token exists:', !!token);
       
-      const payload: any = {
+      interface LeadPayload {
+        type: string;
+        source?: string;
+        organization_type?: string;
+        [key: string]: unknown;
+      }
+
+      const payload: LeadPayload = {
         type: newLeadType,
         ...data
       };
