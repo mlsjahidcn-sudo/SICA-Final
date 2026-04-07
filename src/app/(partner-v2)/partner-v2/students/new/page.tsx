@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -265,12 +265,14 @@ export default function PartnerV2AddStudentPage() {
   });
 
   // Check if form is valid for submission (sync + async validation)
-  const isFormValid = validation.isValid && asyncEmailValidation.isValid !== false;
+  const isFormValid = useMemo(() => {
+    return validation.isValid && asyncEmailValidation.isValid !== false;
+  }, [validation.isValid, asyncEmailValidation.isValid]);
 
   // Get section completion by name
-  const getSectionCompletion = (sectionName: string) => {
+  const getSectionCompletion = useCallback((sectionName: string) => {
     return completion.sections.find(s => s.name === sectionName);
-  };
+  }, [completion.sections]);
 
   // Save draft before page unload
   useEffect(() => {
@@ -281,14 +283,14 @@ export default function PartnerV2AddStudentPage() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [saveDraft]);
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = useCallback((field: string, value: string) => {
     updateField(field as any, value);
     
     // Trigger async email validation when email changes
     if (field === 'email') {
       asyncEmailValidation.validateEmail(value);
     }
-  };
+  }, [updateField, asyncEmailValidation]);
 
   const handleSubmit = async (action: 'save' | 'save_apply' = 'save') => {
     // Validate required fields
