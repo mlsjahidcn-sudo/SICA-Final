@@ -443,6 +443,57 @@
 - 仅合作伙伴和管理员可查看备注
 - 仅备注作者和管理员可编辑/删除备注
 
+### Partner 学生添加与验证 (Partner Student Addition & Validation)
+
+合作伙伴可通过 Partner Portal 添加学生记录，学生后续通过邮箱认领账号。表单集成了自动保存、进度跟踪和实时验证功能。
+
+**功能特性**：
+- **账号创建移除**：Partner 添加学生时不再需要密码字段，仅记录基本信息
+- **自动保存草稿**：表单数据每秒自动保存到 localStorage，支持页面刷新恢复
+- **进度跟踪**：实时显示表单完成百分比、各部分进度、必填字段状态
+- **实时验证**：
+  - 字段级实时验证（email、full_name、phone、passport、GPA、语言成绩等）
+  - 即时错误提示和建议
+  - 验证状态视觉反馈（成功/错误/警告边框）
+  - 表单整体验证状态汇总
+- **学生认领**：学生使用邮箱认领账号并设置密码
+
+**页面路由**：
+- `/partner-v2/students/new` - 添加新学生
+
+**API 端点**：
+- `POST /api/partner/students` - 创建学生记录
+
+**数据表**：
+- `students` - 学生信息表
+  - `referred_by_partner_id` - 记录创建该学生的 Partner ID
+  - 其他字段：email、full_name、phone、nationality、passport 等
+
+**验证规则**：
+- **Email**：必填，格式验证
+- **Full Name**：必填，长度 2-100 字符
+- **Phone**：格式验证（可选）
+- **Passport Number**：6-12 位字母数字（可选）
+- **Passport Expiry Date**：日期有效性、过期检查（可选）
+- **GPA**：范围 0.0-4.0（可选）
+- **HSK Level/Score**：范围验证（可选）
+- **IELTS/TOEFL Score**：范围验证（可选）
+- **Personal Statement/Study Plan**：长度 50-5000 字符（可选）
+
+**组件**：
+- `src/hooks/use-draft-save.ts` - 自动保存草稿 Hook
+- `src/hooks/use-form-completion.ts` - 表单完成度计算 Hook
+- `src/hooks/use-form-validation.ts` - 实时验证 Hook
+- `src/components/ui/progress-bar.tsx` - 进度条组件
+- `src/components/ui/validation-message.tsx` - 验证消息组件
+
+**用户体验优化**：
+- 表单字段失焦时触发验证
+- 实时显示字符计数
+- 验证错误汇总提示
+- 表单有效时显示"Ready to submit"提示
+- 提交按钮根据验证状态启用/禁用
+
 ### 设置与个人资料 (Settings & Profile)
 
 合作伙伴可通过设置页面管理账户偏好和个人信息：

@@ -35,7 +35,9 @@ import {
 import { toast } from 'sonner';
 import { useDraftSave } from '@/hooks/use-draft-save';
 import { useFormCompletion } from '@/hooks/use-form-completion';
+import { useFormValidation, getFieldValidationState } from '@/hooks/use-form-validation';
 import { ProgressBar } from '@/components/ui/progress-bar';
+import { ValidationMessage } from '@/components/ui/validation-message';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -108,6 +110,67 @@ const FORM_SECTIONS = [
   },
 ];
 
+// Validation configuration
+const VALIDATION_CONFIG = {
+  email: [
+    { type: 'required' as const, message: 'Email is required' },
+    { type: 'email' as const, message: 'Please enter a valid email address' },
+  ],
+  full_name: [
+    { type: 'required' as const, message: 'Full name is required' },
+    { type: 'minLength' as const, value: 2, message: 'Name must be at least 2 characters' },
+    { type: 'maxLength' as const, value: 100, message: 'Name must be less than 100 characters' },
+  ],
+  phone: [
+    { type: 'phone' as const, message: 'Please enter a valid phone number' },
+  ],
+  passport_number: [
+    { type: 'pattern' as const, value: /^[A-Z0-9]{6,12}$/i, message: 'Passport number should be 6-12 alphanumeric characters' },
+  ],
+  passport_expiry_date: [
+    { 
+      type: 'custom' as const, 
+      value: (val: string) => {
+        if (!val) return true;
+        const date = new Date(val);
+        if (isNaN(date.getTime())) return 'Invalid date format';
+        if (date < new Date()) return 'Passport has expired';
+        return true;
+      },
+      message: 'Please check the passport expiry date'
+    }
+  ],
+  gpa: [
+    { type: 'min' as const, value: 0, message: 'GPA cannot be negative' },
+    { type: 'max' as const, value: 4, message: 'GPA cannot exceed 4.0' },
+    { type: 'pattern' as const, value: /^[0-3](\.[0-9]{1,2})?$|^4\.?0{0,2}$/, message: 'GPA should be between 0.0 and 4.0' },
+  ],
+  hsk_level: [
+    { type: 'min' as const, value: 1, message: 'HSK level must be at least 1' },
+    { type: 'max' as const, value: 6, message: 'HSK level cannot exceed 6' },
+  ],
+  hsk_score: [
+    { type: 'min' as const, value: 0, message: 'HSK score cannot be negative' },
+    { type: 'max' as const, value: 300, message: 'HSK score cannot exceed 300' },
+  ],
+  ielts_score: [
+    { type: 'min' as const, value: 0, message: 'IELTS score cannot be negative' },
+    { type: 'max' as const, value: 9, message: 'IELTS score cannot exceed 9.0' },
+  ],
+  toefl_score: [
+    { type: 'min' as const, value: 0, message: 'TOEFL score cannot be negative' },
+    { type: 'max' as const, value: 120, message: 'TOEFL score cannot exceed 120' },
+  ],
+  personal_statement: [
+    { type: 'minLength' as const, value: 50, message: 'Personal statement should be at least 50 characters' },
+    { type: 'maxLength' as const, value: 5000, message: 'Personal statement should be less than 5000 characters' },
+  ],
+  study_plan: [
+    { type: 'minLength' as const, value: 50, message: 'Study plan should be at least 50 characters' },
+    { type: 'maxLength' as const, value: 5000, message: 'Study plan should be less than 5000 characters' },
+  ],
+};
+
 export default function PartnerV2AddStudentPage() {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -169,6 +232,12 @@ export default function PartnerV2AddStudentPage() {
     sections: FORM_SECTIONS,
   });
 
+  // Initialize form validation
+  const validation = useFormValidation(formData, VALIDATION_CONFIG);
+
+  // Check if form is valid for submission (only check required fields)
+  const isFormValid = validation.isValid;
+
   // Get section completion by name
   const getSectionCompletion = (sectionName: string) => {
     return completion.sections.find(s => s.name === sectionName);
@@ -188,8 +257,15 @@ export default function PartnerV2AddStudentPage() {
   };
 
   const handleSubmit = async (action: 'save' | 'save_apply' = 'save') => {
+    // Validate required fields
     if (!formData.email || !formData.full_name) {
       toast.error('Email and full name are required');
+      return;
+    }
+
+    // Check if form has validation errors
+    if (!isFormValid) {
+      toast.error('Please fix validation errors before submitting');
       return;
     }
 
@@ -395,6 +471,38 @@ export default function PartnerV2AddStudentPage() {
         </div>
       )}
 
+      {/* Validation Summary Banner */}
+      {!isFormValid && formData.email && formData.full_name && (
+        <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+          <div className="flex items-start gap-2">
+            <IconAlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5" />
+            <div className="text-sm text-yellow-900 dark:text-yellow-100">
+              <strong>Validation errors:</strong> Please fix the following issues before submitting:
+              <ul className="list-disc list-inside mt-1 space-y-0.5">
+                {!validation.fields.email.isValid && (
+                  <li>Email: {validation.fields.email.errors[0]}</li>
+                )}
+                {!validation.fields.full_name.isValid && (
+                  <li>Full Name: {validation.fields.full_name.errors[0]}</li>
+                )}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Form Ready Banner */}
+      {isFormValid && (
+        <div className="mb-4 p-3 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg">
+          <div className="flex items-center gap-2">
+            <IconCircleCheck className="h-4 w-4 text-green-600 dark:text-green-400" />
+            <p className="text-sm text-green-900 dark:text-green-100">
+              <strong>Ready to submit:</strong> All required fields are valid. You can save this student record.
+            </p>
+          </div>
+        </div>
+      )}
+
       <Card>
         <CardContent className="p-6">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
@@ -435,9 +543,6 @@ export default function PartnerV2AddStudentPage() {
                       {!formData.email && (
                         <span className="text-xs text-muted-foreground ml-auto">(required)</span>
                       )}
-                      {formData.email && (
-                        <IconCheck className="h-3 w-3 text-green-500 ml-auto" />
-                      )}
                     </Label>
                     <Input
                       id="email"
@@ -445,7 +550,17 @@ export default function PartnerV2AddStudentPage() {
                       placeholder="student@example.com"
                       value={formData.email}
                       onChange={(e) => handleInputChange('email', e.target.value)}
-                      className={!formData.email ? 'border-orange-300 dark:border-orange-700' : 'border-green-300 dark:border-green-700'}
+                      onBlur={() => validation.touchField('email')}
+                      className={getFieldValidationState(
+                        validation.fields.email,
+                        validation.touchedFields.has('email'),
+                        !formData.email
+                      )}
+                    />
+                    <ValidationMessage
+                      errors={validation.fields.email.errors}
+                      isValid={validation.fields.email.isValid}
+                      showSuccess={false}
                     />
                     <p className="text-xs text-muted-foreground">
                       Student will use this email to claim their account later
@@ -458,6 +573,17 @@ export default function PartnerV2AddStudentPage() {
                       placeholder="+1234567890"
                       value={formData.phone}
                       onChange={(e) => handleInputChange('phone', e.target.value)}
+                      onBlur={() => validation.touchField('phone')}
+                      className={getFieldValidationState(
+                        validation.fields.phone,
+                        validation.touchedFields.has('phone'),
+                        !formData.phone
+                      )}
+                    />
+                    <ValidationMessage
+                      errors={validation.fields.phone.errors}
+                      isValid={validation.fields.phone.isValid}
+                      showSuccess={false}
                     />
                   </div>
                   <div className="space-y-2 md:col-span-2">
@@ -467,16 +593,23 @@ export default function PartnerV2AddStudentPage() {
                       {!formData.full_name && (
                         <span className="text-xs text-muted-foreground ml-auto">(required)</span>
                       )}
-                      {formData.full_name && (
-                        <IconCheck className="h-3 w-3 text-green-500 ml-auto" />
-                      )}
                     </Label>
                     <Input
                       id="full_name"
                       placeholder="Student's full name"
                       value={formData.full_name}
                       onChange={(e) => handleInputChange('full_name', e.target.value)}
-                      className={!formData.full_name ? 'border-orange-300 dark:border-orange-700' : 'border-green-300 dark:border-green-700'}
+                      onBlur={() => validation.touchField('full_name')}
+                      className={getFieldValidationState(
+                        validation.fields.full_name,
+                        validation.touchedFields.has('full_name'),
+                        !formData.full_name
+                      )}
+                    />
+                    <ValidationMessage
+                      errors={validation.fields.full_name.errors}
+                      isValid={validation.fields.full_name.isValid}
+                      showSuccess={false}
                     />
                   </div>
                 </div>
@@ -526,6 +659,17 @@ export default function PartnerV2AddStudentPage() {
                       placeholder="Passport number"
                       value={formData.passport_number}
                       onChange={(e) => handleInputChange('passport_number', e.target.value)}
+                      onBlur={() => validation.touchField('passport_number')}
+                      className={getFieldValidationState(
+                        validation.fields.passport_number,
+                        validation.touchedFields.has('passport_number'),
+                        !formData.passport_number
+                      )}
+                    />
+                    <ValidationMessage
+                      errors={validation.fields.passport_number.errors}
+                      isValid={validation.fields.passport_number.isValid}
+                      showSuccess={false}
                     />
                   </div>
                   <div className="space-y-2 md:col-span-2">
@@ -535,6 +679,18 @@ export default function PartnerV2AddStudentPage() {
                       type="date"
                       value={formData.passport_expiry_date}
                       onChange={(e) => handleInputChange('passport_expiry_date', e.target.value)}
+                      onBlur={() => validation.touchField('passport_expiry_date')}
+                      className={getFieldValidationState(
+                        validation.fields.passport_expiry_date,
+                        validation.touchedFields.has('passport_expiry_date'),
+                        !formData.passport_expiry_date
+                      )}
+                    />
+                    <ValidationMessage
+                      errors={validation.fields.passport_expiry_date.errors}
+                      warnings={validation.fields.passport_expiry_date.warnings}
+                      isValid={validation.fields.passport_expiry_date.isValid}
+                      showSuccess={false}
                     />
                   </div>
                 </div>
@@ -646,6 +802,17 @@ export default function PartnerV2AddStudentPage() {
                     placeholder="e.g. 3.8"
                     value={formData.gpa}
                     onChange={(e) => handleInputChange('gpa', e.target.value)}
+                    onBlur={() => validation.touchField('gpa')}
+                    className={getFieldValidationState(
+                      validation.fields.gpa,
+                      validation.touchedFields.has('gpa'),
+                      !formData.gpa
+                    )}
+                  />
+                  <ValidationMessage
+                    errors={validation.fields.gpa.errors}
+                    isValid={validation.fields.gpa.isValid}
+                    showSuccess={false}
                   />
                 </div>
               </div>
@@ -663,6 +830,17 @@ export default function PartnerV2AddStudentPage() {
                     placeholder="1-6"
                     value={formData.hsk_level}
                     onChange={(e) => handleInputChange('hsk_level', e.target.value)}
+                    onBlur={() => validation.touchField('hsk_level')}
+                    className={getFieldValidationState(
+                      validation.fields.hsk_level,
+                      validation.touchedFields.has('hsk_level'),
+                      !formData.hsk_level
+                    )}
+                  />
+                  <ValidationMessage
+                    errors={validation.fields.hsk_level.errors}
+                    isValid={validation.fields.hsk_level.isValid}
+                    showSuccess={false}
                   />
                 </div>
                 <div className="space-y-2">
@@ -673,6 +851,17 @@ export default function PartnerV2AddStudentPage() {
                     placeholder="HSK score"
                     value={formData.hsk_score}
                     onChange={(e) => handleInputChange('hsk_score', e.target.value)}
+                    onBlur={() => validation.touchField('hsk_score')}
+                    className={getFieldValidationState(
+                      validation.fields.hsk_score,
+                      validation.touchedFields.has('hsk_score'),
+                      !formData.hsk_score
+                    )}
+                  />
+                  <ValidationMessage
+                    errors={validation.fields.hsk_score.errors}
+                    isValid={validation.fields.hsk_score.isValid}
+                    showSuccess={false}
                   />
                 </div>
                 <div className="space-y-2">
@@ -684,6 +873,17 @@ export default function PartnerV2AddStudentPage() {
                     placeholder="e.g. 6.5"
                     value={formData.ielts_score}
                     onChange={(e) => handleInputChange('ielts_score', e.target.value)}
+                    onBlur={() => validation.touchField('ielts_score')}
+                    className={getFieldValidationState(
+                      validation.fields.ielts_score,
+                      validation.touchedFields.has('ielts_score'),
+                      !formData.ielts_score
+                    )}
+                  />
+                  <ValidationMessage
+                    errors={validation.fields.ielts_score.errors}
+                    isValid={validation.fields.ielts_score.isValid}
+                    showSuccess={false}
                   />
                 </div>
                 <div className="space-y-2">
@@ -694,6 +894,17 @@ export default function PartnerV2AddStudentPage() {
                     placeholder="e.g. 90"
                     value={formData.toefl_score}
                     onChange={(e) => handleInputChange('toefl_score', e.target.value)}
+                    onBlur={() => validation.touchField('toefl_score')}
+                    className={getFieldValidationState(
+                      validation.fields.toefl_score,
+                      validation.touchedFields.has('toefl_score'),
+                      !formData.toefl_score
+                    )}
+                  />
+                  <ValidationMessage
+                    errors={validation.fields.toefl_score.errors}
+                    isValid={validation.fields.toefl_score.isValid}
+                    showSuccess={false}
                   />
                 </div>
               </div>
@@ -706,20 +917,46 @@ export default function PartnerV2AddStudentPage() {
                 <Textarea
                   id="personal_statement"
                   placeholder="Student's personal statement"
-                  className="min-h-[120px]"
+                  className={`min-h-[120px] ${getFieldValidationState(
+                    validation.fields.personal_statement,
+                    validation.touchedFields.has('personal_statement'),
+                    !formData.personal_statement
+                  )}`}
                   value={formData.personal_statement}
                   onChange={(e) => handleInputChange('personal_statement', e.target.value)}
+                  onBlur={() => validation.touchField('personal_statement')}
                 />
+                <ValidationMessage
+                  errors={validation.fields.personal_statement.errors}
+                  isValid={validation.fields.personal_statement.isValid}
+                  showSuccess={false}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {formData.personal_statement.length} / 5000 characters
+                </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="study_plan">Study Plan in China</Label>
                 <Textarea
                   id="study_plan"
                   placeholder="Student's study plan"
-                  className="min-h-[120px]"
+                  className={`min-h-[120px] ${getFieldValidationState(
+                    validation.fields.study_plan,
+                    validation.touchedFields.has('study_plan'),
+                    !formData.study_plan
+                  )}`}
                   value={formData.study_plan}
                   onChange={(e) => handleInputChange('study_plan', e.target.value)}
+                  onBlur={() => validation.touchField('study_plan')}
                 />
+                <ValidationMessage
+                  errors={validation.fields.study_plan.errors}
+                  isValid={validation.fields.study_plan.isValid}
+                  showSuccess={false}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {formData.study_plan.length} / 5000 characters
+                </p>
               </div>
             </TabsContent>
           </Tabs>
@@ -759,7 +996,7 @@ export default function PartnerV2AddStudentPage() {
               <div className="flex items-center gap-3 order-1 sm:order-2 w-full sm:w-auto">
                 <Button
                   onClick={() => handleSubmit('save')}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isFormValid}
                   className="gap-2 flex-1 sm:flex-initial"
                 >
                   {isSubmitting ? (
@@ -776,7 +1013,7 @@ export default function PartnerV2AddStudentPage() {
                 </Button>
                 <Button
                   onClick={() => handleSubmit('save_apply')}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isFormValid}
                   className="flex-1 sm:flex-initial"
                 >
                   {isSubmitting ? 'Saving...' : 'Save & Create Application'}
