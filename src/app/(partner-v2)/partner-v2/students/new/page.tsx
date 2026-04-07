@@ -264,15 +264,23 @@ export default function PartnerV2AddStudentPage() {
     authToken,
   });
 
+  // Extract stable references from asyncEmailValidation to avoid object dependency issues
+  const validateEmail = asyncEmailValidation.validateEmail;
+  const emailIsValidating = asyncEmailValidation.isValidating;
+  const emailIsValid = asyncEmailValidation.isValid;
+  const emailError = asyncEmailValidation.error;
+  const emailSuggestion = asyncEmailValidation.suggestion;
+
   // Check if form is valid for submission (sync + async validation)
   const isFormValid = useMemo(() => {
-    return validation.isValid && asyncEmailValidation.isValid !== false;
-  }, [validation.isValid, asyncEmailValidation.isValid]);
+    return validation.isValid && emailIsValid !== false;
+  }, [validation.isValid, emailIsValid]);
 
-  // Get section completion by name
+  // Get section completion by name - use stable reference
+  const completionSections = completion.sections;
   const getSectionCompletion = useCallback((sectionName: string) => {
-    return completion.sections.find(s => s.name === sectionName);
-  }, [completion.sections]);
+    return completionSections.find(s => s.name === sectionName);
+  }, [completionSections]);
 
   // Save draft before page unload
   useEffect(() => {
@@ -283,14 +291,15 @@ export default function PartnerV2AddStudentPage() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [saveDraft]);
 
+  // Use stable validateEmail function instead of the whole asyncEmailValidation object
   const handleInputChange = useCallback((field: string, value: string) => {
     updateField(field as any, value);
     
     // Trigger async email validation when email changes
     if (field === 'email') {
-      asyncEmailValidation.validateEmail(value);
+      validateEmail(value);
     }
-  }, [updateField, asyncEmailValidation]);
+  }, [updateField, validateEmail]);
 
   const handleSubmit = async (action: 'save' | 'save_apply' = 'save') => {
     // Validate required fields
@@ -538,10 +547,10 @@ export default function PartnerV2AddStudentPage() {
             <div className="text-sm text-yellow-900 dark:text-yellow-100">
               <strong>Validation errors:</strong> Please fix the following issues before submitting:
               <ul className="list-disc list-inside mt-1 space-y-0.5">
-                {asyncEmailValidation.error && (
-                  <li>Email: {asyncEmailValidation.error}</li>
+                {emailError && (
+                  <li>Email: {emailError}</li>
                 )}
-                {!asyncEmailValidation.error && !validation.fields.email.isValid && (
+                {!emailError && !validation.fields.email.isValid && (
                   <li>Email: {validation.fields.email.errors[0]}</li>
                 )}
                 {!validation.fields.full_name.isValid && (
@@ -554,7 +563,7 @@ export default function PartnerV2AddStudentPage() {
       )}
 
       {/* Form Ready Banner */}
-      {isFormValid && asyncEmailValidation.isValid === true && (
+      {isFormValid && emailIsValid === true && (
         <div className="mb-4 p-3 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg">
           <div className="flex items-center gap-2">
             <IconCircleCheck className="h-4 w-4 text-green-600 dark:text-green-400" />
@@ -605,7 +614,7 @@ export default function PartnerV2AddStudentPage() {
                       {!formData.email && (
                         <span className="text-xs text-muted-foreground ml-auto">(required)</span>
                       )}
-                      {asyncEmailValidation.isValidating && (
+                      {emailIsValidating && (
                         <span className="text-xs text-blue-600 dark:text-blue-400 ml-auto flex items-center gap-1">
                           <IconLoader2 className="h-3 w-3 animate-spin" />
                           Checking...
@@ -620,9 +629,9 @@ export default function PartnerV2AddStudentPage() {
                       onChange={(e) => handleInputChange('email', e.target.value)}
                       onBlur={() => validation.touchField('email')}
                       className={
-                        asyncEmailValidation.isValid === false 
+                        emailIsValid === false 
                           ? 'border-destructive dark:border-destructive'
-                          : asyncEmailValidation.isValid === true
+                          : emailIsValid === true
                           ? 'border-green-500 dark:border-green-600'
                           : getFieldValidationState(
                               validation.fields.email,
@@ -632,15 +641,15 @@ export default function PartnerV2AddStudentPage() {
                       }
                     />
                     {/* Show async validation errors first */}
-                    {asyncEmailValidation.error && (
+                    {emailError && (
                       <ValidationMessage
-                        errors={[asyncEmailValidation.error]}
+                        errors={[emailError]}
                         isValid={false}
                         showSuccess={false}
                       />
                     )}
                     {/* Show sync validation errors if no async errors */}
-                    {!asyncEmailValidation.error && (
+                    {!emailError && (
                       <ValidationMessage
                         errors={validation.fields.email.errors}
                         isValid={validation.fields.email.isValid}
@@ -648,9 +657,9 @@ export default function PartnerV2AddStudentPage() {
                       />
                     )}
                     {/* Show async validation suggestion */}
-                    {asyncEmailValidation.suggestion && (
+                    {emailSuggestion && (
                       <p className="text-xs text-blue-600 dark:text-blue-400">
-                        {asyncEmailValidation.suggestion}
+                        {emailSuggestion}
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground">
@@ -732,7 +741,10 @@ export default function PartnerV2AddStudentPage() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="gender">Gender</Label>
-                    <Select value={formData.gender} onValueChange={(val) => handleInputChange('gender', val)}>
+                    <Select 
+                      value={formData.gender || undefined} 
+                      onValueChange={(val) => handleInputChange('gender', val)}
+                    >
                       <SelectTrigger id="gender">
                         <SelectValue placeholder="Select gender" />
                       </SelectTrigger>
